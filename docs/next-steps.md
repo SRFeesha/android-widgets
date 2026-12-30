@@ -31,7 +31,7 @@ Each of these waits for the one above it.
   - A list with an unnamed schedule can raise a stray timer warning: a Bridge names its schedules
   - A tap job restarted after switching Bridge can write "Check lights" on the new one: rare, and nothing is sent)
 - [x] **`vacuum-test`:** run it once on the new build. Needs the owner's permission. See below (2026-12-30: passed on the move's real build)
-- [ ] **`release`:** push, then install the new builds on the phone. Each needs the owner's OK
+- [x] **`release`:** push, then install the new builds on the phone. Each needs the owner's OK (2026-12-30: installed for the vacuum test, then pushed with the owner's OK)
 
 ## Then
 
