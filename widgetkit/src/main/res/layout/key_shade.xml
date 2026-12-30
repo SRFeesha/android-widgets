@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Darkens a key while it is pressed: the key's own face in black, over everything on it, unseen until a finger is there. -->
+<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/key_shade"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:alpha="0"
+    android:importantForAccessibility="no"
+    android:scaleType="fitXY"
+    android:stateListAnimator="@animator/key_shade"
+    android:tint="#000000"
+    android:tintMode="src_in" />

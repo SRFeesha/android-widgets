@@ -12,7 +12,7 @@ without opening the Roborock app. Made for personal use and tested with one vacu
 ## Decisions
 - Routines plus Pause, Resume and Dock in version one (Ben). Pause and Resume share one Play/Pause key (Ben, 2026-12-24, replacing separate buttons): the widget doesn't poll, so the app reads the vacuum's status at the moment of the tap. Dock has its own key.
 - Pause, Resume and Dock go through Roborock's cloud MQTT, not local Wi-Fi (Ben).
-- Kotlin, Compose, Glance, WorkManager, DataStore, OkHttp, kotlinx.serialization. Single `app` module, package `design.youcancallmeben.robowidget`, minSdk 31, target/compile 36 (higher compile only if a library demands it).
+- Kotlin, Compose, Glance, WorkManager, DataStore, OkHttp, kotlinx.serialization. App module `robo/`, sharing `widgetkit/` with Hue Widget, package `design.youcancallmeben.robowidget`, minSdk 31, target/compile 36 (higher compile only if a library demands it).
 - Eclipse Paho MQTT v5 client (the Python library speaks MQTT 5).
 - Two product flavors: `real`, and `demo` (applicationIdSuffix `.demo`, label "Robo Demo") whose gateway is fake and never opens a network connection. Demo lets us test every state on an emulator.
 
@@ -78,24 +78,31 @@ Mapped messages: the error codes in roborock-api.md. Unknown code: "Roborock ref
 
 ## Look
 ### Widget
-Everything is a big light key. Top row: Roborock's logo, Play/Pause (two columns wide), Dock, with icons. Bottom row: the routines, with emoji. Chosen by Ben on 2026-12-24, replacing the round control and the key pad. The picture is `docs/explorations/widget-tiles.html`; exact geometry is in `gen_tiles.py` (and `key()` in `gen_buttons.py`). Match them.
+Everything is a big key. Default and wide sizes show the routines with Outline icons on top (Ben). Log in or Choose routines takes that row when needed. The bottom row holds the logo, Play/Pause (two columns) and Dock. The door, up arrow, toilet and cutlery represent Corridor, Upstairs, WC and Kitchen. The up arrow also draws for 🔼, ⏫, 🔝 and ☝️ in any skin tone. Use the saved emoji when no matching drawing exists. Chosen by Ben on 2026-12-24, replacing the round control and the key pad. The picture is `docs/explorations/widget-tiles.html`; reverse its rows for default and wide sizes with the key shapes from option 01 in `widget-graphite.html` (Ben).
 
-- **Always landscape:** the card never fills a tall cell area. It is drawn at its own size, centred in the space the launcher gives, fully transparent and not tappable around it. On the phone it was designed on, one cell is about 75x140dp.
-- **Default, three cells wide and two tall** (space 200 to 299dp wide): card 226x176dp, scaled down evenly to fit. Icons and emoji only, about 47x72dp per key, 9dp between the rows.
-- **Wide** (300dp and up): card 356x222dp, scaled down evenly to fit, with a name under every icon and emoji. A name that doesn't fit gets smaller, then "…".
-- **Narrow** (under 200dp): controls only, card 146x176dp: Play/Pause across the top, logo and Dock below.
-- **All sizes:** card radius 28. Keys stay light in dark mode.
+- **One key size** (Ben, 2026-12-26, replacing "Always landscape"): both widgets draw keys 72.5dp high with 11dp card margin, 5dp between keys, 9dp between rows, 26dp icons and 10dp text. A smaller widget shows fewer keys and a bigger one shows more; keys don't shrink. The card is as high as its rows, centred in the space the launcher gives, fully transparent and not tappable around it. It is scaled down only when not even one row fits (under 94.5dp high) or the widget is under 116dp wide.
+- **Rows that fit:** one below 176dp high, two below 257.5dp, three below 339dp, then four. Robo has at most two.
+- **Default** (space 200 to 299dp wide): card as wide as the space, at most 226dp. Icons and emoji only.
+- **Wide** (300dp and up): card as wide as the space, at most 356dp, with a name under every icon and emoji. A name that doesn't fit gets smaller, then "…".
+- **Narrow** (under 200dp): controls only, card 116 to 146dp: Play/Pause across the top, logo and Dock below.
+- **Short** (one row): controls only, logo, Play/Pause and Dock. There is then no routine key and no "Log in" or "Choose routines" key. A short and narrow widget shows just Play/Pause and Dock, equally wide: three keys would be too narrow to hit, and the logo is the one that sends nothing.
+- **Always there:** Play/Pause and Dock, at every size. A key that isn't drawn can't be tapped.
+- **All sizes:** card radius 18dp, key radius 8dp. A thin top highlight and a 4dp lower edge give the keys depth.
 - **Color:** the card and keys follow the wallpaper; see "Widget color" below.
-- **Logo key:** white mark on red (`#E90027` to `#C90022`), always first. It opens `com.roborock.smart`; if it isn't installed, it opens ours. Needs a `<queries>` entry. Content description "Open the Roborock app". It works in every state and never sends anything. Our own app opens from the launcher and from the "Log in" and "Choose routines" keys.
+- **Logo key:** white mark on red (`#E90027` to `#C90022`), first in its row. It opens `com.roborock.smart`; if it isn't installed, it opens ours. Needs a `<queries>` entry. Content description "Open the Roborock app". It works in every state and never sends anything. Our own app opens from the launcher and from the "Log in" and "Choose routines" keys.
 - **Routines:** the first four visible ones, in the user's order, sharing the row evenly when there are fewer. With more than four visible, the app says that the widget shows the first four.
 - **Text:** text on keys stops growing at 1.15x. The full name and state are always in the content description.
-- **Rendering:** the card is drawn as stacked bitmaps (see "Widget color") in Inter (emoji in the system emoji font) with transparent tap zones and content descriptions on top. Zones never overlap and split the gaps between keys. A widget can't show finger-down, so the pressed look means "sending".
+- **Rendering:** the card is drawn as stacked bitmaps (see "Widget color") in Inter (emoji in the system emoji font) with transparent tap zones and content descriptions on top. Zones never overlap and split the gaps between keys. A widget can't run code on finger-down, but the launcher can animate: each key's face, icon, words and highlight are bitmaps of their own inside its tap zone, over a card that holds the ring and lower edge.
+- **Press:** a touched key goes down 4dp at once, all the way onto its lower edge, and its whole face gets 16% darker (Ben, 2026-12-26: a stronger visual press, because a widget can't vibrate on finger-down). On release both go back, after 90 ms and over 80 ms, so that a quick tap still shows. There is no ripple, and no app code runs. It says only that a finger is there, not that anything was sent. At the launcher's touch and hold delay (400 ms by default) the key comes up and the widget is picked up, which a widget can't change. In a scrolling launcher the press may start about 100 ms after the touch.
+
+- **Click:** every key that reaches the app makes a soft click as the tap arrives, Play/Pause, Dock and routines alike, also when the tap is then ignored or refused. Silent when the ringer is on silent or vibrate. It is an interface sound, so music is neither paused nor turned down. Best effort: it plays on its own thread and can't delay, fail or repeat a command. The logo, "Log in" and "Choose routines" keys are opened by Android without running our code, so they stay silent. So does every key on Android 17 and later, which mutes sound from an app with no screen or foreground service. The samples are made in `widgetkit`'s `KeyClick.kt`, shared with Hue Widget.
+- **Tick:** the same keys give one light vibration tick at the same moment (Ben, 2026-12-26). It also ticks when the ringer is on vibrate or silent. It counts as a physical button's vibration, because Android ignores touch vibrations from an app with no screen open. So it follows the phone's hardware feedback setting, not its touch vibration setting. Best effort, like the click. Android 12 has no such kind, so keys don't tick there.
 
 | State | Every key, routine or control |
 | --- | --- |
-| Sending | Pressed: darker face, 1.5dp lower, with "Sending" under the icon; Play/Pause switches to "Pausing" or "Resuming" once it knows which, Dock says "Docking" |
-| Success | Orange dot in the top right corner, and "Sent" / "Paused" / "Resumed" / "Docking" in `#9A3A0C` |
-| Failure | Inverted: dark face with light text and the reason, on up to two lines |
+| Sending | The key stays up, its face slightly darker, with "Sending" under the icon; Play/Pause switches to "Pausing" or "Resuming" once it knows which, Dock says "Docking" |
+| Success | Orange dot in the top right corner, and "Sent" / "Paused" / "Resumed" / "Docking" in `#9A3A0C` by day or `#FFAB73` at night |
+| Failure | Inverted: dark face by day, ivory face at night, contrasting text and the reason, on up to two lines |
 
 The state text takes the place of the name in the wide size, and appears under the icon in the others.
 
@@ -105,24 +112,14 @@ The state text takes the place of the name in the wide size, and appears under t
 - Logged out: one wide "Log in" key in place of the routines, opens the app. No visible routines: one wide "Choose routines" key, opens the app; the controls still work.
 
 ### Widget color
-The card and keys take soft tints from the wallpaper (Material You). The orange status and the red Roborock key never change. Chosen by Ben on 2026-12-25 over fixed neutrals, tinting only the card, and full Material You (which also recolored the status). The picture is `docs/explorations/widget-dynamic-color.html`, option 2; test notes are in `docs/explorations/dynamic-color/README.md`.
+Light mode follows the wallpaper using system_accent2. To blend with it, the card is 88% opaque (Ben asked for this on 2026-12-26), so the wallpaper shows through; keys are solid, so the contrast of their text never depends on what is behind the widget. Dark mode uses Graphite (Ben, 2026-12-25). Android night mode selects the palette. The red logo and orange dot stay fixed.
 
-| Part | Light | Dark |
-| --- | --- | --- |
-| Card | `system_accent2_100` | `system_accent2_900` |
-| Outline around keys | halfway between `_200` and `_300` | `_900` halfway to black |
-| Key rim | `_200` | same |
-| Key face, top to bottom | `_50` to `_10` | same |
-| Pressed face | halfway between `_100` and `_200` | same |
-| Icons and text | `_900` | same |
-| Failed face / text | `_800` / `_50` | same |
+Graphite uses a #242529 card, #505154 controls and matching routine keys. Failed keys invert to ivory with dark ink. Success words turn pale orange.
 
-All are `system_accent2`.
+The launcher tints alpha masks using day and night resources, so color changes need no app launch or periodic updates. The card alone is tinted through its own view (`widget_card.xml`) with `src_in`: Glance tints with `setColorFilter`, which ignores the opacity of the color. The fixed bitmap holds the logo, emoji, highlights and status dot. Omit unused layers and keep the card within the ten children allowed by Glance.
 
-- **Colors must change with the wallpaper even when the app isn't running**, without periodic updates. So no system color is drawn into a bitmap (tested by changing the system colors on an Android 16 emulator, and by changing the color on a real phone with Android 15).
-- **Layers** (`CardPart` in `KeyArtwork.kt`), bottom to top, each the size of the whole card: card, shadow, outline, rim, face, pressed face, failed face, light, ink, fixed. All but the last are alpha-only shapes (one byte per pixel) that the launcher tints with a color resource (`res/color/widget_*.xml`, `res/color-night/` for card, shadow and outline), so light and dark switch in the launcher too. "Light" is the fade from `_50` over an idle face and the text on a failed key. "Fixed" is full color: the red key, emoji, the orange dot and the words after a success. A layer with nothing on it is left out. Ten is the most a Glance box holds.
-- **The halfway colors:** light outline and pressed face are `_200` at `lStar` 75 and 85; the dark outline is `_900` at half opacity, which over the shape's own black is exactly halfway to black. The shadow is one mask, black in dark mode and tinted `_500` in light mode to look like the weaker shadow.
-- **Size:** measured with `dumpsys appwidget` on a 1080x2400, 420dpi emulator, the busiest wide update seen was 9.7 MB, under Android's limit of 15.5 MB for that screen (six bytes per screen pixel). Each layer is capped at 560,000 pixels, so denser screens draw slightly below their own sharpness. An update holds one card per size the launcher asks for (two on a phone); with more, as on foldables, `maxCardPixels` draws them softer so the update still fits.
+The layers are `CardPart` in `widgetkit`'s `KeyArtwork.kt`, and the colors `res/color/graphite_*.xml` and `res/color-night/graphite_*.xml` there, shared with Hue Widget.
+- **Size:** Android drops an update whose bitmaps take more than six bytes per screen pixel (15.5 MB at 1080x2400). Tests hold the largest layouts, both kinds of card, under that. Each layer is capped at 560,000 pixels, so denser screens draw slightly below their own sharpness. An update holds one card per size the launcher asks for (two on a phone); with more, as on foldables, `maxCardPixels` draws them softer so the update still fits.
 
 ### App
 One screen, edge to edge, same materials as the widget: off-white, stone neutrals, Inter, rounded icons, one orange accent; light and dark. No dynamic color in the app; only the widget follows the wallpaper.
@@ -136,12 +133,12 @@ Our own drawing: one white key from the widget, with Play/Pause and the orange d
 
 ### Default labels
 Every routine has a name and an emoji, both editable in the app, and a refresh never overwrites an edited one.
-- **Emoji:** the first emoji in the Roborock name, exactly as written (whole grapheme, skin tone kept). Without one: 🚪 for "corridor", otherwise 🧹.
-- **Name:** drop a leading "VM", then the emoji. If nothing is left, 🚽 becomes Bathroom and 🧑‍🍳 Kitchen, ignoring skin tone. Any other emoji on its own: the emoji is the name. Capitalise the first letter. Two routines never silently share a default name: fall back to the full Roborock name. A saved name that the rules no longer give (an older version named a lone ⬆️) is kept until the routine is renamed in Roborock.
+- **Emoji:** ⬆️ for a routine whose Roborock name is "Upstairs" once "VM" and emoji are dropped (any case), whatever emoji that name has. Otherwise the first emoji in the Roborock name, exactly as written (whole grapheme, skin tone kept). Without one: 🚪 for "corridor", otherwise 🧹. An emoji chosen in the app always stays.
+- **Name:** drop a leading "VM", then the emoji. If nothing is left, 🚽 becomes WC and 🧑‍🍳 Kitchen, ignoring skin tone. Any other emoji on its own: the emoji is the name. Use WC for Bathroom. Keep edited names. Capitalise the first letter. Two routines never silently share a default name: fall back to the full Roborock name. A saved name that the rules no longer give (an older version named a lone ⬆️) is kept until the routine is renamed in Roborock.
 - If an edited name contains the routine's own emoji, the widget leaves it out of the label, because it is already on the key.
 
 ## Tests that must exist
-Hawk vectors and `header_clientid` (roborock-api.md); MQTT credentials, request frames byte for byte, response decoding and bad checksum (`app/src/test/resources/mqtt_vectors.json`); the resume table, including never sending when not paused; outcome mapping for HTTP (200 with `success:false`, non-JSON, 5xx, timeout after send, connect failure) with MockWebServer, asserting exactly one request; worker rules 2, 3 and 4; label parsing with names as Roborock sends them, stray spaces included ("VM corridor ", "VM ⬆️ upstairs", "VM 🚽 ", "VM 🧑‍🍳      "); refresh merging; expiry of button states.
+Hawk vectors and `header_clientid` (roborock-api.md); MQTT credentials, request frames byte for byte, response decoding and bad checksum (`robo/src/test/resources/mqtt_vectors.json`); the resume table, including never sending when not paused; outcome mapping for HTTP (200 with `success:false`, non-JSON, 5xx, timeout after send, connect failure) with MockWebServer, asserting exactly one request; worker rules 2, 3 and 4; label parsing with names as Roborock sends them, stray spaces included ("VM corridor ", "VM ⬆️ upstairs", "VM 🚽 ", "VM 🧑‍🍳      "); refresh merging; expiry of button states.
 
 ## Out of scope
 Vacuum status display, battery, maps, several vacuums at once, Play Store, polling.

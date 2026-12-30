@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The key goes down under the finger, all the way onto its lower edge. A launcher holds the pressed state of a
+     quick tap for only 64 ms, which a busy phone can miss: go down at once, and linger before coming up.
+     key_shade.xml darkens the key at the same time. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <objectAnimator
+            android:duration="0"
+            android:propertyName="translationY"
+            android:valueTo="4dp"
+            android:valueType="floatType" />
+    </item>
+    <item>
+        <objectAnimator
+            android:duration="80"
+            android:startOffset="90"
+            android:propertyName="translationY"
+            android:valueTo="0dp"
+            android:valueType="floatType" />
+    </item>
+</selector>

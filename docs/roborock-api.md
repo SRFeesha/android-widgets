@@ -61,7 +61,7 @@ Only vacuums with `pv == "1.0"`. Code: `core/MqttTransport.kt`, `MqttFrames.kt`,
 - **Request**, protocol 101: `{"dps":{"101":"{\"id\":N,\"method\":\"m\",\"params\":[]}"},"t":T}`. **Reply**, protocol 102, carries the same id.
 - **Methods used:** `get_status`, `app_pause`, `app_charge` (dock), `app_start`, `resume_zoned_clean`, `resume_segment_clean`. `app_start` and the two `resume_` methods continue a paused clean. `app_charge` continues only a paused return to the dock; sent during a paused clean, it ends that clean for good. Which one is safe when is in the spec, "Sending rules", point 6.
 
-Byte-for-byte vectors, made with fake credentials: `app/src/test/resources/mqtt_vectors.json`.
+Byte-for-byte vectors, made with fake credentials: `robo/src/test/resources/mqtt_vectors.json`.
 
 ## Rate limits
 
