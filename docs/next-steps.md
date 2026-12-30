@@ -22,9 +22,14 @@ One phone and one vacuum are shared. Before installing, check which build is on 
 
 Each of these waits for the one above it.
 
-- [ ] **`screenshots`:** retake the screenshots in `docs/screenshots/` and both apps' widget previews from the demos, where they no longer match
-- [ ] **`checks`:** all tests, debug and release builds and lint for every module (see the [README](../README.md#build-and-install)), and both demos on an emulator. Never run the real Hue app's Bridge search on an emulator: it reaches the real network
-- [ ] **`review`:** adversarial review, by a model that wrote none of the part it reviews. Fix what is real, and list what was rejected and why
+- [x] **`screenshots`:** retake the screenshots in `docs/screenshots/` and both apps' widget previews from the demos, where they no longer match (2026-12-30: retaken or edited from demo renders, all images checked by eye)
+- [x] **`checks`:** all tests, debug and release builds and lint for every module (see the [README](../README.md#build-and-install)), and both demos on an emulator. Never run the real Hue app's Bridge search on an emulator: it reaches the real network (2026-12-30: all tests, builds and lint pass; every key tapped in both demo release builds on an emulator, before the review's Hue fixes)
+- [x] **`review`:** adversarial review, by a model that wrote none of the part it reviews. Fix what is real, and list what was rejected and why (2026-12-30: Codex reviewed Claude's lines and every fix, Claude reviewed Codex's lines. 17 findings, 12 fixed, 5 rejected:
+  - Another app naming its schedule `hue-widget-off` would have it deleted: the name is specific to this app
+  - A new room shows "Off" before its first read: listed below
+  - The tap broadcast isn't marked as foreground: not reproduced
+  - A list with an unnamed schedule can raise a stray timer warning: a Bridge names its schedules
+  - A tap job restarted after switching Bridge can write "Check lights" on the new one: rare, and nothing is sent)
 - [ ] **`vacuum-test`:** run it once on the new build. Needs the owner's permission. See below
 - [ ] **`release`:** push, then install the new builds on the phone. Each needs the owner's OK
 
@@ -45,6 +50,9 @@ Each of these waits for the one above it.
 ## Known and accepted
 
 - [ ] **`double-tap-gap`:** if Android kills the app right after a double tap on Play/Pause, before the second job starts, the clean just paused could resume (`robo/src/main/java/design/youcancallmeben/robowidget/WidgetWork.kt`). Rare, and accepted for now. A fix needs `vacuum-test` afterwards
+
+- [ ] **`reconnect-check-lights`:** if the same Bridge is connected again while a room, scene, dim or All off tap is unanswered, the key drops "Sending" without saying "Check lights"
+- [ ] **`room-before-first-read`:** a newly chosen room shows "Off" until its first read. A tap reads the real state first
 
 ## The vacuum test
 
