@@ -153,6 +153,17 @@ class BridgeClientTest {
         }
     }
 
+    @Test fun aRejectionCarryingDataIsUnclearWhateverTheStatus() {
+        bridge.on("GET $SCHEDULES", schedules())
+        for (code in listOf(401, 403)) {
+            bridge.on("PUT $LIGHT", v2("""{"rid":"g1","rtype":"grouped_light"}""", errors = """{"description":"no"}""", code = code))
+            bridge.on("POST $SCHEDULES", json("""[{"success":{"id":"9"}},{"error":{"type":1}}]""", code))
+
+            assertEquals("HTTP $code", Reply.Unclear, runBlocking { bridge.client().setOn("g1", false) })
+            assertEquals("HTTP $code", Reply.Unclear, runBlocking { bridge.client().startOffTimer(300) })
+        }
+    }
+
     @Test fun aListWithAnUnreadableScheduleNameIsNoConfirmation() {
         for (entry in listOf("""{"status":"enabled"}""", """{"name":7}""", "null")) {
             bridge.on("GET $SCHEDULES", json("""{"2":$entry}"""))

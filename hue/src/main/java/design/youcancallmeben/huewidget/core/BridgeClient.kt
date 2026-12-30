@@ -153,6 +153,7 @@ class BridgeClient internal constructor(
      */
     override suspend fun lights(roomId: String): Reply<List<Light>> {
         val room = resources("room", roomId).valueOr { return it }.firstOrNull()
+            ?.takeIf { it.objectOrNull("id").string() == roomId }
         val devices = (room.objectOrNull("children") as? JsonArray)
             ?.mapNotNull { it.objectOrNull("rid").string() }?.toSet()
             ?: return Reply.Refused(Reason.FAILED)
@@ -367,7 +368,6 @@ private fun Throwable.isWrongCertificate(): Boolean =
     this is CertificateException || cause?.isWrongCertificate() == true || suppressed.any { it.isWrongCertificate() }
 
 private fun read(response: Response): Reply<JsonElement> {
-    if (response.code == 401 || response.code == 403) return Reply.Refused(Reason.PAIR_AGAIN)
     val body = try {
         Json.parseToJsonElement(response.body.string())
     } catch (_: IOException) {
@@ -377,10 +377,11 @@ private fun read(response: Response): Reply<JsonElement> {
     }
     // Data next to a failure may mean some of the change happened.
     val data = body.objectOrNull("data")
-    val mayBePartly = data != null && !(data is JsonArray && data.isEmpty())
+    val mayBePartly = data != null && !(data is JsonArray && data.isEmpty()) || body.v1Success() != null
     return when {
         response.isSuccessful -> body?.let { Reply.Ok(it) } ?: Reply.Unclear
         mayBePartly -> Reply.Unclear
+        response.code == 401 || response.code == 403 -> Reply.Refused(Reason.PAIR_AGAIN)
         response.code in 400..499 || body.hasV2Errors() -> Reply.Refused(Reason.FAILED)
         else -> Reply.Unclear
     }

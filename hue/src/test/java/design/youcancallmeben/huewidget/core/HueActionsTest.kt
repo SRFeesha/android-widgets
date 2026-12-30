@@ -323,6 +323,16 @@ class HueActionsTest {
         assertEquals(2, bridge.count("PUT"))
     }
 
+    @Test fun dimUsesNoOtherRoomsDevices() {
+        dimRoom(lamp("a", true, 80.0))
+        for (id in listOf(""""id":"r2",""", "")) {
+            bridge.on("GET /clip/v2/resource/room/r1", v2("""{$id"children":[{"rid":"d-a","rtype":"device"}]}"""))
+
+            assertEquals(TapResult.Refused(Reason.FAILED), tap(dim))
+        }
+        assertEquals(0, bridge.count("PUT"))
+    }
+
     @Test fun dimSendsNothingWhenNothingIsLit() {
         dimRoom(lamp("a", false, 80.0), lamp("x", true, 100.0))
 

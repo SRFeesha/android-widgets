@@ -511,6 +511,38 @@ class TapJobTest {
         }
     }
 
+    @Test fun aTimerStartWithNoClearReplySaysCheckLightsAlsoAfterConnectingAgain() = runBlocking {
+        f.store.update { it.copy(keys = mapOf("timer" to KeyEvent(KeyKind.SENDING, "", f.now))) }
+        reconnectWhileStarting(Reply.Unclear)
+        assertEquals(checkLights, shown("timer"))
+    }
+
+    @Test fun allOffForgetsACancelledTimerAlsoAfterConnectingAgain() = runBlocking {
+        f.setUp { it.copy(offAtMillis = f.now + 60_000, offMaybeUntilMillis = f.now + 60_000) }
+        f.gateway.answer = {
+            if (it == "cancel") sessions().save(BridgeSession("fake-bridge", "fake-host", "fake-key", "fake-certificate"))
+            Reply.Ok(Unit)
+        }
+        tap("alloff")
+        assertEquals(listOf("set g-all false", "cancel"), f.gateway.changes)
+        assertNull(f.store.current().offAtMillis)
+        assertNull(f.store.current().offMaybeUntilMillis)
+    }
+
+    @Test fun allOffNeverTouchesAnotherBridgesTimer() = runBlocking {
+        f.setUp { it.copy(offAtMillis = f.now + 60_000) }
+        val other = HueState(setup = testSetup, bridgeId = "other-bridge", offAtMillis = f.now + 60_000)
+        f.gateway.answer = {
+            if (it == "cancel") {
+                f.store.update { other }
+                sessions().save(BridgeSession("fake-bridge", "fake-host", "fake-key", "fake-certificate"))
+            }
+            Reply.Ok(Unit)
+        }
+        tap("alloff")
+        assertEquals(other, f.store.current())
+    }
+
     @Test fun aRestartedJobSaysCheckLightsAlsoWhenItsBindingNoLongerMatches() = runBlocking {
         for (keyId in listOf("room:bed", "timer")) {
             val queued = request(keyId)

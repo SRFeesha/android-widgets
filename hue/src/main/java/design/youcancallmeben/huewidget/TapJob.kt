@@ -163,20 +163,24 @@ class TapJob(context: Context, params: WorkerParameters) : CoroutineWorker(conte
             connection.revision == SessionStore.changes.value &&
                 current.tapTarget(keyId, now, connection)?.fingerprint == targetFingerprint
 
-        suspend fun record(event: KeyEvent, change: (HueState) -> HueState) {
+        /** [timer] is what the Bridge's countdown is now, [change] what else the tap did. */
+        suspend fun record(event: KeyEvent, timer: (HueState) -> HueState, change: (HueState) -> HueState) {
             bestEffort {
                 store.update { current ->
+                    fun HueState.withEvent() =
+                        if (keys[keyId] != state.keys[keyId]) this else copy(keys = keys + (keyId to event))
                     if (!stillBound(current, checkedAt)) {
-                        // Connected again during the send: the key no longer means the same, but the
+                        // Connected again during the send: the key may no longer mean the same, but the
                         // timer is still on this Bridge. Another Bridge never gets it.
-                        val keepTimer = keyId == TIMER_KEY && connection.matches(current)
-                        return@update (if (keepTimer) change(current) else current).withoutSending(keyId)
+                        if (!connection.matches(current)) return@update current.withoutSending(keyId)
+                        val kept = timer(current)
+                        // The timer key has to say so when nobody knows whether a countdown runs.
+                        return@update if (keyId == TIMER_KEY && event.text == CHECK_LIGHTS) kept.withEvent()
+                        else kept.withoutSending(keyId)
                     }
                     // A repaint may have expired the Sending label while a confirmed reply
                     // was arriving. Still record what the Bridge did before releasing the timer lock.
-                    val updated = change(current)
-                    if (current.keys[keyId] != state.keys[keyId]) updated
-                    else updated.copy(keys = updated.keys + (keyId to event))
+                    timer(change(current)).withEvent()
                 }
             }
         }
@@ -187,10 +191,16 @@ class TapJob(context: Context, params: WorkerParameters) : CoroutineWorker(conte
         /** The Bridge had the request by now at the latest, so it runs out by then. */
         fun HueState.maybeStarted() = mayRun(HueGraph.now() + HueGraph.timerSeconds * 1_000L)
 
-        suspend fun failed(text: String, change: (HueState) -> HueState = { it }) =
-            record(KeyEvent(KeyKind.FAILED, text, HueGraph.now()), change)
-        suspend fun done(text: String, change: (HueState) -> HueState) =
-            record(KeyEvent(KeyKind.DONE, text, HueGraph.now()), change)
+        suspend fun failed(
+            text: String,
+            timer: (HueState) -> HueState = { it },
+            change: (HueState) -> HueState = { it },
+        ) = record(KeyEvent(KeyKind.FAILED, text, HueGraph.now()), timer, change)
+        suspend fun done(
+            text: String,
+            timer: (HueState) -> HueState = { it },
+            change: (HueState) -> HueState = { it },
+        ) = record(KeyEvent(KeyKind.DONE, text, HueGraph.now()), timer, change)
 
         if (!inTime()) {
             failed(FAILED)
@@ -235,44 +245,50 @@ class TapJob(context: Context, params: WorkerParameters) : CoroutineWorker(conte
                     TapResult.SceneSet -> done("Set") {
                         it.tapped().copy(roomsOn = it.roomsOn + touched.associateWith { true })
                     }
-                    is TapResult.AllOff -> done("Off") {
-                        val gone = result.timerGone && it.offAtMillis == state.offAtMillis
-                        it.tapped().copy(
-                            roomsOn = it.roomsOn + touched.associateWith { false },
-                            offAtMillis = if (gone) null else it.offAtMillis,
-                            offMaybeUntilMillis = if (result.timerGone) null else it.offMaybeUntilMillis,
-                        )
-                    }
-                    is TapResult.TimerSet -> done("Off at ${clock(result.offAtMillis)}") {
-                        it.copy(offAtMillis = result.offAtMillis, offMaybeUntilMillis = null)
-                    }
-                    TapResult.TimerCancelled -> done("Cancelled") { it.copy(offAtMillis = null, offMaybeUntilMillis = null) }
+                    is TapResult.AllOff -> done(
+                        "Off",
+                        timer = {
+                            val gone = result.timerGone && it.offAtMillis == state.offAtMillis
+                            it.copy(
+                                offAtMillis = if (gone) null else it.offAtMillis,
+                                offMaybeUntilMillis = if (result.timerGone) null else it.offMaybeUntilMillis,
+                            )
+                        },
+                    ) { it.tapped().copy(roomsOn = it.roomsOn + touched.associateWith { false }) }
+                    is TapResult.TimerSet -> done(
+                        "Off at ${clock(result.offAtMillis)}",
+                        timer = { it.copy(offAtMillis = result.offAtMillis, offMaybeUntilMillis = null) },
+                    )
+                    TapResult.TimerCancelled ->
+                        done("Cancelled", timer = { it.copy(offAtMillis = null, offMaybeUntilMillis = null) })
                     is TapResult.Dimmed -> done("${result.percent}%") {
                         it.tapped().copy(roomsOn = it.roomsOn + touched.associateWith { true })
                     }
-                    TapResult.NothingToDim -> done("Off") { it }
+                    TapResult.NothingToDim -> done("Off")
                     is TapResult.Refused -> failed(
                         when (result.reason) {
                             Reason.NO_BRIDGE -> "No Bridge"
                             Reason.PAIR_AGAIN, Reason.WRONG_CERTIFICATE -> CONNECT
                             Reason.FAILED -> FAILED
                         },
-                    ) { it.notStarted() }
-                    TapResult.Unclear -> failed(CHECK_LIGHTS) { it.tapped().maybeStarted() }
+                        timer = { it.notStarted() },
+                    )
+                    TapResult.Unclear -> failed(CHECK_LIGHTS, timer = { it.maybeStarted() }) { it.tapped() }
                 }
                 recorded = true
             }
             return result
         } catch (e: CancellationException) {
             withContext(NonCancellable) {
-                if (!recorded) failed(if (sent) CHECK_LIGHTS else FAILED) {
-                    if (sent) it.maybeStarted() else it.notStarted()
-                }
+                if (!recorded) failed(
+                    if (sent) CHECK_LIGHTS else FAILED,
+                    timer = { if (sent) it.maybeStarted() else it.notStarted() },
+                )
                 bestEffort { HueGraph.repaint() }
             }
             throw e
         } catch (_: Exception) {
-            failed(if (sent) CHECK_LIGHTS else FAILED) { if (sent) it.maybeStarted() else it.notStarted() }
+            failed(if (sent) CHECK_LIGHTS else FAILED, timer = { if (sent) it.maybeStarted() else it.notStarted() })
             return null
         }
     }
