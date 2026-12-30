@@ -66,6 +66,11 @@ data class HueState(
     /** Last known, by room id. */
     val roomsOn: Map<String, Boolean> = emptyMap(),
     val offAtMillis: Long? = null,
+    /**
+     * A timer start that got no clear answer, or none yet, may be running until then. Never shown:
+     * only Disconnect asks, so that it cancels or warns.
+     */
+    val offMaybeUntilMillis: Long? = null,
     /** By room id: how many taps may have changed it, so that an older read doesn't undo one. */
     val roomTaps: Map<String, Int> = emptyMap(),
     /** By key id: see [roomKey], [sceneKey], [ALL_OFF_KEY] and [TIMER_KEY]. */
@@ -82,6 +87,9 @@ data class HueState(
 
     /** The countdown running at [now], by when it ends. */
     fun countdown(now: Long): Long? = offAtMillis?.takeIf { timerRunning(now) }
+
+    /** A countdown of ours may be on the Bridge at [now], confirmed or not. */
+    fun timerMayRun(now: Long): Boolean = timerRunning(now) || (offMaybeUntilMillis ?: 0) > now
 
     fun sceneKeyAt(keyId: String): SceneKey? =
         setup?.rooms?.flatMap { it.keys }?.firstOrNull { "scene:${it.id}" == keyId }

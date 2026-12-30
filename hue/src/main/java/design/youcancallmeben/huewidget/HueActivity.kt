@@ -2,7 +2,6 @@ package design.youcancallmeben.huewidget
 
 import android.content.Intent
 import android.os.Bundle
-import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -31,7 +30,8 @@ class HueActivity : ComponentActivity() {
                             scheduleRoomReads(app)
                         },
                         repaint = { HueGraph.repaint() },
-                        now = SystemClock::elapsedRealtime,
+                        now = { HueGraph.now() },
+                        elapsed = { HueGraph.elapsed() },
                     )
                 }
             },

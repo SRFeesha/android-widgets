@@ -142,6 +142,47 @@ class BridgeClientTest {
         }
     }
 
+    @Test fun aServerErrorCarryingDataMayBePartlyAppliedSoIsUnclear() {
+        for (code in listOf(400, 500, 503)) {
+            bridge.on(
+                "PUT $LIGHT",
+                v2("""{"rid":"g1","rtype":"grouped_light"}""", errors = """{"description":"no power"}""", code = code),
+            )
+
+            assertEquals("HTTP $code", Reply.Unclear, runBlocking { bridge.client().setOn("g1", false) })
+        }
+    }
+
+    @Test fun aListWithAnUnreadableScheduleNameIsNoConfirmation() {
+        for (entry in listOf("""{"status":"enabled"}""", """{"name":7}""", "null")) {
+            bridge.on("GET $SCHEDULES", json("""{"2":$entry}"""))
+            bridge.on("POST $SCHEDULES", created())
+
+            assertEquals(entry, Reply.Refused(Reason.FAILED), runBlocking { bridge.client().cancelOffTimer() })
+            assertEquals(entry, Reply.Refused(Reason.FAILED), runBlocking { bridge.client().startOffTimer(300) })
+        }
+        assertEquals(0, bridge.count("POST"))
+    }
+
+    @Test fun ourTimerIsStillRemovedFromAListWithAnUnreadableName() {
+        bridge.on("GET $SCHEDULES", json("""{"2":{"name":"hue-widget-off"},"5":{}}"""))
+        bridge.on("DELETE $SCHEDULES/2", deleted("2"))
+        bridge.on("POST $SCHEDULES", created())
+
+        assertEquals(Reply.Unclear, runBlocking { bridge.client().cancelOffTimer() })
+        assertEquals(Reply.Unclear, runBlocking { bridge.client().startOffTimer(300) })
+        assertEquals(2, bridge.count("DELETE"))
+        assertEquals(0, bridge.count("POST"))
+    }
+
+    @Test fun theStateOfAnotherLightIsNoAnswer() {
+        for (id in listOf(""""id":"other",""", "")) {
+            bridge.on("GET $LIGHT", v2("""{$id"type":"grouped_light","on":{"on":true}}"""))
+
+            assertEquals(id, Reply.Unclear, runBlocking { bridge.client().isOn("g1") })
+        }
+    }
+
     @Test fun errorsWithoutDataAreRefused() {
         val errors = """"errors":[{"description":"no"}]"""
         for (code in listOf(200, 207)) {

@@ -129,7 +129,9 @@ class BridgeClient internal constructor(
 
     override suspend fun isOn(groupedLightId: String): Reply<Boolean> {
         val data = resources("grouped_light", groupedLightId).valueOr { return it }
-        val on = data.firstOrNull().objectOrNull("on").objectOrNull("on") as? JsonPrimitive
+        // Another light's state must not decide what this one is toggled to.
+        val light = data.firstOrNull()?.takeIf { it.objectOrNull("id").string() == groupedLightId }
+        val on = light.objectOrNull("on").objectOrNull("on") as? JsonPrimitive
         return on?.booleanOrNull?.let { Reply.Ok(it) } ?: Reply.Unclear
     }
 
@@ -214,6 +216,8 @@ class BridgeClient internal constructor(
                 if (listed.v1ErrorType() == UNAUTHORIZED_USER) Reason.PAIR_AGAIN else Reason.FAILED,
             )
         val ours = schedules.filterValues { it.objectOrNull("name").string() == TIMER_NAME }.keys
+        // One without a readable name could be ours too.
+        val unreadable = schedules.values.any { it.objectOrNull("name").string() == null }
 
         var failure: Reply<Nothing>? = null
         var sent = false
@@ -234,6 +238,9 @@ class BridgeClient internal constructor(
                 is Reply.Refused -> if (failure == null) failure = result
                 Reply.Unclear -> failure = Reply.Unclear
             }
+        }
+        if (failure == null && unreadable) {
+            failure = if (sent) Reply.Unclear else Reply.Refused(Reason.FAILED)
         }
         return failure ?: Reply.Ok(sent)
     }
@@ -368,8 +375,12 @@ private fun read(response: Response): Reply<JsonElement> {
     } catch (_: IllegalArgumentException) {
         null
     }
+    // Data next to a failure may mean some of the change happened.
+    val data = body.objectOrNull("data")
+    val mayBePartly = data != null && !(data is JsonArray && data.isEmpty())
     return when {
         response.isSuccessful -> body?.let { Reply.Ok(it) } ?: Reply.Unclear
+        mayBePartly -> Reply.Unclear
         response.code in 400..499 || body.hasV2Errors() -> Reply.Refused(Reason.FAILED)
         else -> Reply.Unclear
     }

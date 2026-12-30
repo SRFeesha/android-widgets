@@ -428,6 +428,102 @@ class TapJobTest {
         assertEquals(KeyKind.DONE to "Set", shown("scene:film"))
     }
 
+    private fun inFive() = f.now + 300_000
+
+    @Test fun aTimerStartIsRememberedAsMayBeRunningBeforeItIsSent() = runBlocking {
+        var whileSending: Long? = null
+        f.gateway.answer = { whileSending = f.store.current().offMaybeUntilMillis; Reply.Ok(Unit) }
+        tap("timer")
+        // Sent as late as the deadline allows, it would run that much longer.
+        assertEquals(f.now + 20_000 + 300_000, whileSending)
+        assertNull(f.store.current().offMaybeUntilMillis)
+    }
+
+    @Test fun anUnclearTimerStartMayBeRunningButIsNoCountdown() = runBlocking {
+        f.gateway.answer = { Reply.Unclear }
+        tap("timer")
+        assertEquals(inFive(), f.store.current().offMaybeUntilMillis)
+        assertNull(f.store.current().offAtMillis)
+    }
+
+    @Test fun aRefusedTimerStartLeavesNoDoubtButKeepsAnEarlierOne() = runBlocking {
+        f.gateway.answer = { Reply.Refused(Reason.FAILED) }
+        tap("timer")
+        assertNull(f.store.current().offMaybeUntilMillis)
+        f.store.update { it.copy(offMaybeUntilMillis = f.now + 1_000, keys = emptyMap()) }
+        tap("timer")
+        assertEquals(f.now + 1_000, f.store.current().offMaybeUntilMillis)
+    }
+
+    @Test fun aTimerStartCancelledAfterSendingMayBeRunning() = runBlocking {
+        val sent = CompletableDeferred<Unit>()
+        f.gateway.answer = { sent.complete(Unit); awaitCancellation() }
+        val job = launch { tap("timer") }
+        withTimeout(5_000) { sent.await() }
+        job.cancelAndJoin()
+        assertEquals(inFive(), f.store.current().offMaybeUntilMillis)
+    }
+
+    @Test fun aConfirmedCancelForgetsTheDoubt() = runBlocking {
+        for (keyId in listOf("timer", "alloff")) {
+            f.setUp { it.copy(offAtMillis = f.now + 60_000, offMaybeUntilMillis = f.now + 60_000, keys = emptyMap()) }
+            tap(keyId)
+            assertNull(keyId, f.store.current().offMaybeUntilMillis)
+        }
+    }
+
+    private fun sessions() = SessionStore(object : SessionFile {
+        override fun read(): BridgeSession? = null
+        override fun write(session: BridgeSession) = Unit
+        override fun clear() = Unit
+    })
+
+    /** Connects again while the timer start is on its way. */
+    private suspend fun reconnectWhileStarting(reply: Reply<Unit>, change: (HueState) -> HueState = { it }) {
+        f.gateway.answer = {
+            f.store.update(change)
+            sessions().save(BridgeSession("fake-bridge", "fake-host", "fake-key", "fake-certificate"))
+            reply
+        }
+        tap("timer")
+    }
+
+    @Test fun connectingAgainToTheSameBridgeKeepsTheStartedTimer() = runBlocking {
+        f.store.update { it.copy(keys = mapOf("timer" to KeyEvent(KeyKind.SENDING, "", f.now))) }
+        reconnectWhileStarting(Reply.Ok(Unit))
+        assertEquals(inFive(), f.store.current().offAtMillis)
+        assertNull(f.store.current().offMaybeUntilMillis)
+        assertNull(shown("timer"))
+    }
+
+    @Test fun connectingAgainToTheSameBridgeKeepsTheDoubt() = runBlocking {
+        reconnectWhileStarting(Reply.Unclear)
+        assertEquals(inFive(), f.store.current().offMaybeUntilMillis)
+        assertNull(f.store.current().offAtMillis)
+    }
+
+    @Test fun aTimerIsNeverCarriedToAnotherBridge() = runBlocking {
+        for (reply in listOf<Reply<Unit>>(Reply.Ok(Unit), Reply.Unclear)) {
+            f.setUp { HueState(setup = it.setup) }
+            val other = HueState(setup = testSetup, bridgeId = "other-bridge")
+            reconnectWhileStarting(reply) { other }
+            assertEquals(other, f.store.current())
+        }
+    }
+
+    @Test fun aRestartedJobSaysCheckLightsAlsoWhenItsBindingNoLongerMatches() = runBlocking {
+        for (keyId in listOf("room:bed", "timer")) {
+            val queued = request(keyId)
+            f.store.update { it.copy(keys = mapOf(keyId to KeyEvent(KeyKind.SENDING, "", f.now))) }
+            // As after process death, where the revision it was queued with means nothing.
+            sessions().save(BridgeSession("fake-bridge", "fake-host", "fake-key", "fake-certificate"))
+            run(queued, attempt = 1)
+            assertEquals(keyId, checkLights, shown(keyId))
+        }
+        assertTrue(f.gateway.changes.isEmpty())
+        assertTrue(f.gateway.reads.isEmpty())
+    }
+
     // Through WorkManager.
 
     private fun tapJobs(keyId: String) = f.manager.getWorkInfosForUniqueWork("tap:${tapKeyFingerprint(keyId)}").get()

@@ -96,7 +96,8 @@ class HueActions(
      * that fails stops the rest, and once any has changed a failure means the room is half done.
      */
     private suspend fun dim(lights: List<Light>, mayStillSend: () -> Boolean): TapResult {
-        val lit = lights.filter { it.on && it.brightness != null }
+        // One write for each light, also if the Bridge lists it twice.
+        val lit = lights.filter { it.on && it.brightness != null }.distinctBy { it.id }
         val brightest = lit.maxOfOrNull { it.brightness!! } ?: return TapResult.NothingToDim
         val step = nextStep(brightest)
         var changed = false

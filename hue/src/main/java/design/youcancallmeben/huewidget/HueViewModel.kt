@@ -57,7 +57,10 @@ class HueViewModel(
     /** Reads which rooms are on, now and then from now on. */
     private val readRooms: suspend () -> Unit,
     private val repaint: suspend () -> Unit,
+    /** Wall clock: what stored times, such as the timer's end, are compared with. */
     private val now: () -> Long,
+    /** Time since boot, for waiting: setting the clock does not move it. */
+    private val elapsed: () -> Long,
     private val pollMillis: Long = POLL_MILLIS,
     private val cancelMillis: Long = CANCEL_MILLIS,
 ) : ViewModel() {
@@ -243,7 +246,7 @@ class HueViewModel(
 
     private suspend fun pairWith(host: String) {
         connecting = Connecting.Pressing(host)
-        val reply = pairUntilPressed(now, pollMillis) { connector.pair(host) }
+        val reply = pairUntilPressed(elapsed, pollMillis) { connector.pair(host) }
         currentCoroutineContext().ensureActive()
         when (reply) {
             is PairReply.Paired -> paired(reply)
@@ -329,9 +332,9 @@ class HueViewModel(
         }
     }
 
-    /** Cancels a running timer, asking once. False if it may still be running. Never stops a disconnect. */
+    /** Cancels a timer that is or may be running, asking once. False if it may still be running. Never stops a disconnect. */
     private suspend fun cancelTimer(): Boolean = try {
-        store.current().countdown(now()) == null ||
+        !store.current().timerMayRun(now()) ||
             withTimeoutOrNull(cancelMillis) { gateway().cancelOffTimer() } is Reply.Ok
     } catch (_: Exception) {
         false

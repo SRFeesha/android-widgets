@@ -316,6 +316,13 @@ class HueActionsTest {
         assertEquals("""{"dimming":{"brightness":5.0}}""", sent("b"))
     }
 
+    @Test fun dimWritesALightListedTwiceOnce() {
+        dimRoom(lamp("a", true, 80.0), lamp("a", true, 80.0), lamp("b", true, 40.0))
+
+        assertEquals(TapResult.Dimmed(25), tap(dim))
+        assertEquals(2, bridge.count("PUT"))
+    }
+
     @Test fun dimSendsNothingWhenNothingIsLit() {
         dimRoom(lamp("a", false, 80.0), lamp("x", true, 100.0))
 

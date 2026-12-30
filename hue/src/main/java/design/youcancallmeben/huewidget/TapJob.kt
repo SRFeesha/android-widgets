@@ -12,6 +12,7 @@ import androidx.work.await
 import androidx.work.workDataOf
 import design.youcancallmeben.huewidget.core.HueActions
 import design.youcancallmeben.huewidget.core.HueGateway
+import design.youcancallmeben.huewidget.core.HueTap
 import design.youcancallmeben.huewidget.core.Reply
 import design.youcancallmeben.huewidget.core.Reason
 import design.youcancallmeben.huewidget.core.TapResult
@@ -142,6 +143,12 @@ class TapJob(context: Context, params: WorkerParameters) : CoroutineWorker(conte
     }
 
     private suspend fun send(keyId: String): TapResult? {
+        // Before the binding is compared: after process death it may not match, and whether the
+        // first try sent is still unknown.
+        if (runAttemptCount > 0) {
+            checkRestarted(keyId)
+            return null
+        }
         val state = store.current()
         val connection = tapConnection(applicationContext, state)
         val checkedAt = HueGraph.now()
@@ -156,10 +163,15 @@ class TapJob(context: Context, params: WorkerParameters) : CoroutineWorker(conte
             connection.revision == SessionStore.changes.value &&
                 current.tapTarget(keyId, now, connection)?.fingerprint == targetFingerprint
 
-        suspend fun record(event: KeyEvent, change: (HueState) -> HueState = { it }) {
+        suspend fun record(event: KeyEvent, change: (HueState) -> HueState) {
             bestEffort {
                 store.update { current ->
-                    if (!stillBound(current, checkedAt)) return@update current.withoutSending(keyId)
+                    if (!stillBound(current, checkedAt)) {
+                        // Connected again during the send: the key no longer means the same, but the
+                        // timer is still on this Bridge. Another Bridge never gets it.
+                        val keepTimer = keyId == TIMER_KEY && connection.matches(current)
+                        return@update (if (keepTimer) change(current) else current).withoutSending(keyId)
+                    }
                     // A repaint may have expired the Sending label while a confirmed reply
                     // was arriving. Still record what the Bridge did before releasing the timer lock.
                     val updated = change(current)
@@ -168,14 +180,18 @@ class TapJob(context: Context, params: WorkerParameters) : CoroutineWorker(conte
                 }
             }
         }
-        suspend fun failed(text: String) = record(KeyEvent(KeyKind.FAILED, text, HueGraph.now()))
+        val startsTimer = target.tap == HueTap.Timer(running = false)
+        fun HueState.mayRun(until: Long?) = if (startsTimer) copy(offMaybeUntilMillis = until) else this
+        /** Certainly not started: only an earlier doubt is left. */
+        fun HueState.notStarted() = mayRun(state.offMaybeUntilMillis)
+        /** The Bridge had the request by now at the latest, so it runs out by then. */
+        fun HueState.maybeStarted() = mayRun(HueGraph.now() + HueGraph.timerSeconds * 1_000L)
+
+        suspend fun failed(text: String, change: (HueState) -> HueState = { it }) =
+            record(KeyEvent(KeyKind.FAILED, text, HueGraph.now()), change)
         suspend fun done(text: String, change: (HueState) -> HueState) =
             record(KeyEvent(KeyKind.DONE, text, HueGraph.now()), change)
 
-        if (runAttemptCount > 0) {
-            failed(CHECK_LIGHTS)
-            return null
-        }
         if (!inTime()) {
             failed(FAILED)
             return null
@@ -186,6 +202,13 @@ class TapJob(context: Context, params: WorkerParameters) : CoroutineWorker(conte
         var sent = false
         var recorded = false
         try {
+            // Written down before sending, so that no way of losing the answer forgets the timer.
+            if (startsTimer) {
+                store.update {
+                    val latestEnd = tapped + SEND_WITHIN_MILLIS + HueGraph.timerSeconds * 1_000L
+                    if (stillBound(it, checkedAt)) it.mayRun(latestEnd) else it
+                }
+            }
             val result = coroutineScope {
                 val latest = AtomicReference(state)
                 val observer = launch(start = CoroutineStart.UNDISPATCHED) { store.state.collect { latest.set(it) } }
@@ -217,12 +240,13 @@ class TapJob(context: Context, params: WorkerParameters) : CoroutineWorker(conte
                         it.tapped().copy(
                             roomsOn = it.roomsOn + touched.associateWith { false },
                             offAtMillis = if (gone) null else it.offAtMillis,
+                            offMaybeUntilMillis = if (result.timerGone) null else it.offMaybeUntilMillis,
                         )
                     }
                     is TapResult.TimerSet -> done("Off at ${clock(result.offAtMillis)}") {
-                        it.copy(offAtMillis = result.offAtMillis)
+                        it.copy(offAtMillis = result.offAtMillis, offMaybeUntilMillis = null)
                     }
-                    TapResult.TimerCancelled -> done("Cancelled") { it.copy(offAtMillis = null) }
+                    TapResult.TimerCancelled -> done("Cancelled") { it.copy(offAtMillis = null, offMaybeUntilMillis = null) }
                     is TapResult.Dimmed -> done("${result.percent}%") {
                         it.tapped().copy(roomsOn = it.roomsOn + touched.associateWith { true })
                     }
@@ -233,21 +257,31 @@ class TapJob(context: Context, params: WorkerParameters) : CoroutineWorker(conte
                             Reason.PAIR_AGAIN, Reason.WRONG_CERTIFICATE -> CONNECT
                             Reason.FAILED -> FAILED
                         },
-                    )
-                    TapResult.Unclear -> record(KeyEvent(KeyKind.FAILED, CHECK_LIGHTS, HueGraph.now())) { it.tapped() }
+                    ) { it.notStarted() }
+                    TapResult.Unclear -> failed(CHECK_LIGHTS) { it.tapped().maybeStarted() }
                 }
                 recorded = true
             }
             return result
         } catch (e: CancellationException) {
             withContext(NonCancellable) {
-                if (!recorded) failed(if (sent) CHECK_LIGHTS else FAILED)
+                if (!recorded) failed(if (sent) CHECK_LIGHTS else FAILED) {
+                    if (sent) it.maybeStarted() else it.notStarted()
+                }
                 bestEffort { HueGraph.repaint() }
             }
             throw e
         } catch (_: Exception) {
-            failed(if (sent) CHECK_LIGHTS else FAILED)
+            failed(if (sent) CHECK_LIGHTS else FAILED) { if (sent) it.maybeStarted() else it.notStarted() }
             return null
+        }
+    }
+
+    /** Says so on the key, unless something newer already has. Sends nothing. */
+    private suspend fun checkRestarted(keyId: String) = bestEffort {
+        store.update { current ->
+            if ((current.keys[keyId]?.atMillis ?: 0) > tapped) return@update current
+            current.copy(keys = current.keys + (keyId to KeyEvent(KeyKind.FAILED, CHECK_LIGHTS, HueGraph.now())))
         }
     }
 

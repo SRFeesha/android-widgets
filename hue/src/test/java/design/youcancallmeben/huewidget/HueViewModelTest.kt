@@ -79,9 +79,15 @@ class HueViewModelTest {
         scopes.clear()
     }
 
-    private fun model(saved: SavedStateHandle = SavedStateHandle(), repaint: suspend () -> Unit = {}) = HueViewModel(
+    private fun model(
+        saved: SavedStateHandle = SavedStateHandle(),
+        repaint: suspend () -> Unit = {},
+        now: () -> Long = System::currentTimeMillis,
+        // Far from the wall clock, as time since boot is, so that mixing the two up shows.
+        elapsed: () -> Long = { System.nanoTime() / 1_000_000 },
+    ) = HueViewModel(
         saved, SessionStore(file), fixture.store, { fixture.gateway }, connector,
-        readRooms = { roomReads++ }, repaint = repaint, now = System::currentTimeMillis, pollMillis = 5, cancelMillis = 200,
+        readRooms = { roomReads++ }, repaint = repaint, now = now, elapsed = elapsed, pollMillis = 5, cancelMillis = 200,
     ).also { scopes += it.viewModelScope.coroutineContext.job }
 
     private suspend fun eventually(what: suspend () -> Boolean) = withTimeout(5_000) {
@@ -295,6 +301,34 @@ class HueViewModelTest {
             assertEquals(TIMER_LEFT, model.notice)
             assertEquals(listOf("cancel"), fixture.gateway.changes)
         }
+    }
+
+    @Test fun disconnectingCancelsATimerThatOnlyMayBeRunningAndWarns() = runBlocking {
+        val model = connected()
+        fixture.store.update { it.copy(offMaybeUntilMillis = System.currentTimeMillis() + 60_000) }
+        fixture.gateway.answer = { Reply.Unclear }
+        model.disconnect()
+        eventually { model.connected == false && setup() == null }
+        assertEquals(listOf("cancel"), fixture.gateway.changes)
+        assertEquals(TIMER_LEFT, model.notice)
+    }
+
+    @Test fun disconnectingAfterATimerThatMayHaveRunOutSendsNothing() = runBlocking {
+        val model = connected()
+        fixture.store.update { it.copy(offMaybeUntilMillis = System.currentTimeMillis() - 1) }
+        model.disconnect()
+        eventually { model.connected == false }
+        assertTrue(fixture.gateway.changes.isEmpty())
+        assertEquals(DISCONNECTED, model.notice)
+    }
+
+    @Test fun waitingForTheButtonIsNotStretchedBySettingTheClock() = runBlocking {
+        var sinceBoot = 0L
+        pairing = { sinceBoot += 31_000; PairReply.PressButton }
+        // A wall clock that was just set back stands still, or worse.
+        val model = model(now = { 0L }, elapsed = { sinceBoot })
+        model.connect("10.0.0.2")
+        eventually { model.notice == "The button wasn't pressed in time. Try again." }
     }
 
     @Test fun closingTheScreenDoesNotStopADisconnect() = runBlocking {
