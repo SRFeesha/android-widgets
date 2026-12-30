@@ -1,6 +1,6 @@
 # Next steps
 
-Open work, for people and agents working at the same time. Last checked 2026-12-25.
+Open work, for people and agents working at the same time. Last checked 2026-12-30.
 
 **This repo is public.** Keep names, addresses, room setups, device ids and keys out of this file.
 
@@ -16,25 +16,30 @@ One phone and one vacuum are shared. Before installing, check which build is on 
 
 ## Where things stand
 
-- **Robo Widget is finished.** It was tested on the real vacuum, and the final build is on the owner's phone.
-- **Hue Widget is being built** in the old private repo, on the branch `philips-hue-widget`, with a shared `widgetkit` module. Nothing from it is here yet.
+- **Both widgets are here:** Robo Widget in `robo/`, Hue Widget in `hue/`, and what they share in `widgetkit/`.
 
-## Can start now
+## Finish the move
 
-- [ ] **`hue-build`: finish the Hue widget** (in the old private repo). *Already taken by the Philips Hue session.*
-  - [ ] Build the home screen widget
-  - [ ] Then tap every key in the Hue demo on an emulator, in light and dark, and save a screenshot of each widget state in `docs/screenshots/hue/`
-  - [ ] Back up the Hue branches: on 2026-12-25 they were on one computer only. Push them to the private repo, with the owner's OK
-  - [ ] Review the app screen and pairing (both built), then merge them into `philips-hue-widget`
-  - [ ] Finish the before and after checks of the shared `widgetkit` module
-  - [ ] Review by another model, and fix what is real
-  - [x] Bridge timer test: passed on the owner's real Bridge, 2026-12-25. A timer turned the lights off, and a second one could be cancelled
-  - [ ] With the owner: pair with the real Bridge and try every key on real lights
-  - [ ] The owner removes the test key from the Hue account. The test script couldn't
-  - [x] Merge in `6208511`, the final Robo Widget code (checked in git, 2026-12-25)
-  - [ ] Give a ready commit, and say what was tested where
-- [ ] **`hue-doc`: write a public page about the Hue widget**, `docs/hue.md`: what the keys do, the sending rules, the parts of the Hue API it uses. Write it from the private spec, without details of the owner's home. Recheck it against the ready commit.
-- [ ] **`install-script`: one safe way to install on the shared phone**, such as `scripts/install-phone.sh`. Worktrees keep files apart, but every build has the same app id, so each install replaces the last one.
+Each of these waits for the one above it.
+
+- [x] **`screenshots`:** retake the screenshots in `docs/screenshots/` and both apps' widget previews from the demos, where they no longer match (2026-12-30: retaken or edited from demo renders, all images checked by eye)
+- [x] **`checks`:** all tests, debug and release builds and lint for every module (see the [README](../README.md#build-and-install)), and both demos on an emulator. Never run the real Hue app's Bridge search on an emulator: it reaches the real network (2026-12-30: all tests, builds and lint pass; every key tapped in both demo release builds on an emulator, before the review's Hue fixes)
+- [x] **`review`:** adversarial review, by a model that wrote none of the part it reviews. Fix what is real, and list what was rejected and why (2026-12-30: Codex reviewed Claude's lines and every fix, Claude reviewed Codex's lines. 17 findings, 12 fixed, 5 rejected:
+  - Another app naming its schedule `hue-widget-off` would have it deleted: the name is specific to this app
+  - A new room shows "Off" before its first read: listed below
+  - The tap broadcast isn't marked as foreground: not reproduced
+  - A list with an unnamed schedule can raise a stray timer warning: a Bridge names its schedules
+  - A tap job restarted after switching Bridge can write "Check lights" on the new one: rare, and nothing is sent)
+- [x] **`vacuum-test`:** run it once on the new build. Needs the owner's permission. See below (2026-12-30: passed on the move's real build)
+- [x] **`release`:** push, then install the new builds on the phone. Each needs the owner's OK (2026-12-30: installed for the vacuum test, then pushed with the owner's OK)
+
+## Then
+
+- [ ] **`spinner`:** show a spinner while sending, instead of the word "Sending"
+- [ ] **`hue-timer`:** set the length of the off timer in the Hue Widget app
+- [ ] **`hue-brightness`:** a brightness panel for Hue
+- [ ] **`hue-doc`:** a public page about the Hue widget, `docs/hue.md`: what the keys do, the sending rules, the parts of the Hue API it uses, without details of the owner's home
+- [ ] **`install-script`: one safe way to install on the shared phone**, such as `scripts/install-phone.sh`. Worktrees keep files apart, but every build of an app has the same app id, so each install replaces the last one.
   - [ ] Takes the APK and the device serial, and refuses to guess between devices
   - [ ] Keeps a note on the phone for each app: the build's sha256, commit, branch and time. It holds no names or account details
   - [ ] Before installing, compares the app on the phone with that note and with the caller's last install. If someone else installed a build since, or there is no note, it stops and shows what is there. Only an explicit option replaces it
@@ -42,27 +47,12 @@ One phone and one vacuum are shared. Before installing, check which build is on 
   - [ ] Installs with `install -r` so the login and settings stay, never uninstalls, and checks the sha256 afterwards
   - [ ] Works for both widgets. Tested with two different builds on an emulator, then named in `AGENTS.md` as the only way to install on the phone
 
-## Waits for `hue-build`
+## Known and accepted
 
-- [ ] **`carry-over`: bring `hue/` and `widgetkit/` here**, with the move of `app/` to `robo/`, as one patch, `git diff 6208511 <ready commit>`, never with the old history. *Already taken by the session on the `hue-widget` branch, which also keeps this file up to date.*
-  - [ ] Leave out `docs/superpowers/` and `hue-test/`
-  - [ ] Read the whole diff as a stranger would. Run gitleaks, and search for personal and work details it can miss
-  - [ ] Use screenshots from the demo only
+- [ ] **`double-tap-gap`:** if Android kills the app right after a double tap on Play/Pause, before the second job starts, the clean just paused could resume (`robo/src/main/java/design/youcancallmeben/robowidget/WidgetWork.kt`). Rare, and accepted for now. A fix needs `vacuum-test` afterwards
 
-## Waits for `carry-over`
-
-These can run at the same time:
-
-- [ ] **`two-widget-docs`:** README, AGENTS, PRODUCT, DESIGN and architecture cover both widgets and the new folders (`app/` becomes `robo/`)
-- [ ] **`checks`:** all tests, debug and release builds and lint for every module, and both demos on an emulator. Never run the real Hue app's Bridge search on an emulator: it reaches the real network
-- [ ] **`vacuum-test`:** run it once on the final build. The sending logic only moved, but `WidgetWork.kt` now uses helpers from `widgetkit`. See below
-- [ ] **`double-tap-gap`:** if Android kills the app right after a double tap on Play/Pause, before the second job starts, the clean just paused could resume (`WidgetWork.kt`). Rare, and accepted for now. Starting earlier would clash with the move to `robo/`. Needs `vacuum-test` afterwards
-
-## Waits for everything above
-
-- [ ] **`review`:** adversarial review by a model that wrote none of the code. Fix what is real, and list what was rejected and why
-- [ ] **`release`:** the owner approves, then push. Install the final builds on the phone
-- [ ] **`old-repo`:** when nothing there is needed any more, the owner approves removing its leftover workspaces. The repo stays private
+- [ ] **`reconnect-check-lights`:** if the same Bridge is connected again while a room, scene, dim or All off tap is unanswered, the key drops "Sending" without saying "Check lights"
+- [ ] **`room-before-first-read`:** a newly chosen room shows "Off" until its first read. A tap reads the real state first
 
 ## The vacuum test
 
@@ -78,7 +68,7 @@ Needs the owner's permission. Start with the vacuum docked, watch its real statu
 | Play/Pause | Paused. Must not start cleaning | 20 s |
 | Dock | Goes home and charges | |
 
-Last passed on 2026-12-25.
+Last passed on 2026-12-30, on the build with both widgets in this repo.
 
 ## Decided, don't reopen
 

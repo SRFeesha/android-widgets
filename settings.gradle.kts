@@ -15,4 +15,6 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "robowidget"
-include(":app")
+include(":robo")
+include(":widgetkit")
+include(":hue")

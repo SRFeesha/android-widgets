@@ -1,0 +1,29 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Graphite · icon studies</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111214;color:#f6f4ee;font:12px system-ui}main{display:flex;flex-wrap:wrap;justify-content:center;gap:40px;padding:32px 0}section{display:grid;justify-items:center;gap:26px}header{font:15px ui-monospace,monospace}b{color:#aaa;font-weight:400}article{display:grid;grid-template-columns:repeat(4,1fr);background:#242529;border-radius:18px;box-shadow:0 6px 12px #0005,inset 0 1px #ffffff18}div{display:flex;align-items:center;justify-content:center;background:#505154;box-shadow:0 0 0 1px #090a0b,inset 0 1px #ffffff40,inset 0 -4px #232427;padding-bottom:4px;border-radius:8px;gap:6px}svg{width:24px;height:24px;flex-shrink:0}.h{width:226px;height:268px;padding:11px;gap:8px 5px;font-size:10px}.r{width:356px;height:222px;gap:13px 8px;padding:14px}.r div{flex-direction:column;gap:3px}.r svg{width:32px;height:32px}.s{background:#38393c}.two{grid-column:span 2}.three{grid-column:span 3}.on{background:linear-gradient(#ffe3a3,#fff3d2);color:#242529}.red{background:#da0024;box-shadow:inset 0 -4px #84091b}.red svg{width:44px;height:44px}.h,.r{grid-auto-rows:1fr}footer{text-align:center;color:#aaa;margin-bottom:24px}
+</style><main></main><footer>Hue · Bedroom / Low / Upstairs / Dim / Chill / Gaming / Film / Productivity</footer>
+<script>
+const icons={
+bed:['M2 19V5M2 16H22V19M2 12H22V16M11 12V8H19Q22 8 22 12M6 9h1','M1 4h3v9h19v7h-3v-3H4v3H1zM10 7h9q4 0 4 5H10zM5 7h4v4H5z','10000000000 10000000000 10110111110 10110111111 10000111111 11111111111 11111111111 10000000001'],
+moon:['M20 15A9 9 0 0 1 9 3A9 9 0 1 0 20 15Z','M21 14A9 9 0 0 1 10 2A10 10 0 1 0 21 14Z','000111000 001110000 011100000 111100000 111100000 111110000 011111001 001111110 000111100'],
+stairs:['M2 20H8V14H14V8H21M3 10L10 3M4 3H10V9','M2 18H8V12H14V6H22V21H2ZM2 2H11V11L8 8L4 12L1 9L5 5Z','11111000000 01111000000 00111001111 01001001111 10000001111 00001111111 00001111111 00001111111 01111111111 01111111111'],
+sofa:['M5 11V8Q5 5 8 5H16Q19 5 19 8V11M6 14H18V12A2 2 0 0 1 22 12V18H2V12A2 2 0 0 1 6 12ZM5 18V20M19 18V20','M4 5H20V9H17V13H7V9H4ZM1 10H6V14H18V10H23V19H20V21H17V19H7V21H4V19H1Z','00111111100 00111111100 11011111011 11000000011 11111111111 11111111111 01000000010'],
+game:['M8 16L5 19Q1 21 2 15L4 8Q5 5 8 6H16Q19 5 20 8L22 15Q23 21 19 19L16 16ZM6 11H10M8 9V13M15 12H15.2M18 10H18.2','M8 16L5 19Q0 22 1 15L3 7Q4 4 9 5H15Q20 4 21 7L23 15Q24 22 19 19L16 16ZM5 10V12H7V14H9V12H11V10H9V8H7V10ZM14 11H16V13H14ZM17 8H19V10H17Z','00111011100 01111111110 01101111010 01000110110 11101111111 11111111111 11100000111 11000000011'],
+film:['M3 10H21V20H3ZM3 10L2 6L20 2L21 6ZM8 5L11 8M14 4L17 7','M2 10H22V21H2ZM2 9L1 5L6 4L10 8ZM12 7.5L8 3.5L13 2.5L17 6.5ZM19 6L15 2L21 1L22 5Z','00000001101 00110110111 11011011000 00000000000 11111111111 11111111111 11111111111 11111111111'],
+work:['M4 16V5H20V16M2 17H22L20 20H4Z','M3 4H21V16H3ZM1 17H23L21 20H3Z','01111111110 01000000010 01000000010 01000000010 01000000010 01111111110 00000000000 11111111111'],
+door:['M3 21H21M6 21V3H18V21M14 12H14.5','M3 20H6V2H18V20H21V22H3ZM13 11H16V13H13Z','011111110 011111110 011111110 011111110 011110010 011111110 011111110 011111110 111111111'],
+wc:['M3 3H8V11H3ZM3 11H21Q20 17 14 17L15 21H6L7 17Q4 16 3 11','M2 2H8V10H2ZM2 11H22Q21 17 14 18L15 22H5L6 17Q3 16 2 11','11100000000 11100000000 11100000000 11100000000 11111111111 01111111110 00111111100 00111110000 00111111000'],
+kitchen:['M4 3V9Q4 12 8 12Q12 12 12 9V3M8 3V21M19 21V3Q15 6 15 13H19','M2 2H4V9H6V2H8V9H10V2H12V9Q12 12 8.5 13V22H5.5V13Q2 12 2 9ZM21 2V22H18V15H15Q15 5 21 2','1010100001 1010100011 1010100111 1111100111 0111000111 0010000001 0010000001 0010000001 0010000001'],
+sun:['M16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5'],
+clock:['M20 13A8 8 0 1 1 4 13A8 8 0 1 1 20 13M10 2H14M12 9V13L15 15'],
+power:['M12 3V12M6 6A9 9 0 1 0 18 6'],
+play:['M3 6L12 12L3 18ZM16 6V18M21 6V18'],
+dock:['M4 11L12 4L20 11V20H4Z'],
+logo:['M5 5H19L5 19H19L14 14']}
+function icon(k,i){let a=icons[k];if(!a[i])i=0
+let d=a[i];if(i===2){let rows=d.split(' ');d=rows.map((r,y)=>[...r].map((p,x)=>p==='1'?'M'+(12-r.length+x*2)+' '+(12-rows.length+y*2)+'h2v2h-2Z':'').join('')).join('')}
+return '<svg viewBox="0 0 24 24" aria-label="'+k+'"><path fill-rule="evenodd" '+(i?'fill="currentColor"':'stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"')+' d="'+d+'"/></svg>'}
+document.querySelector('main').innerHTML=['Outline','Solid','Pixel'].map((name,i)=>{
+let key=(k,c='',t='')=>'<div class="'+c+'">'+icon(k,i)+(t?'<span>'+t+'</span>':'')+'</div>'
+return '<section><header><b>0'+(i+1)+'</b> '+name+'</header><article class=h>'+key('bed','three','Bedroom<br>Off')+key('moon','s')+key('stairs','three on','Upstairs<br>On')+key('sun')+['sofa','game','film','work'].map(k=>key(k,'s')).join('')+key('clock','two','5 min')+key('power','two','All off')+'</article><article class=r>'+key('logo','red')+key('play','two','Play / Pause')+key('dock','','Dock')+['door','stairs','wc','kitchen'].map((k,j)=>key(k,'s',['Corridor','Upstairs','WC','Kitchen'][j])).join('')+'</article></section>'}).join('')
+</script>

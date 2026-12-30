@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Hue widget: three layouts</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:36px 44px;background:#CBC5BE;color:#292524;font:15px/1.5 Inter,sans-serif}
+h1{font-size:24px;font-weight:600;margin:0 0 4px}
+h2{font-size:18px;font-weight:600;margin:0}
+p{margin:0;max-width:64ch}
+.options{display:flex;flex-wrap:wrap;gap:44px;margin-top:32px;align-items:flex-start}
+.option p{max-width:300px;margin:2px 0 16px;min-height:68px}
+.option.wide p{max-width:420px}
+.pair{display:flex;flex-direction:column;gap:20px;align-items:flex-start}
+.card{zoom:1.25;display:grid;border-radius:28px;background:#E9E7E4;filter:drop-shadow(0 6px 14px #3a332c2b)}
+.card.dark{background:#1C1917}
+.key{appearance:none;border:0;padding:2px;margin:0;min-width:0;font:inherit;color:#292524;cursor:pointer;border-radius:14px;background:#CCCAC5;box-shadow:0 0 0 .75px #BCBAB5,0 2.5px 4px #19161241;display:block}
+.dark .key{box-shadow:0 0 0 .75px #0F0D0C,0 2.5px 4px #19161285}
+.key:focus-visible{outline:2px solid #9A3A0C;outline-offset:2px}
+.face{position:relative;height:100%;border-radius:12px;background:linear-gradient(#F1F0EE,#fff);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;overflow:hidden}
+.room .face,.side .face{flex-direction:row;gap:8px}
+.room .words,.side .words{text-align:left}
+.on .face{background:linear-gradient(#FFE3A3,#FFF3D2)}
+.down .face{background:#DAD8D3;margin-top:1.5px;height:calc(100% - 1.5px)}
+.just .face::after{content:"";position:absolute;right:6px;top:6px;width:6px;height:6px;border-radius:50%;background:#F26A2A}
+.emoji{font-size:22px;line-height:1.15}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.words{font-size:10px;line-height:1.2;font-weight:500;text-align:center;white-space:nowrap}
+.room .name,.side .name{font-size:11.5px;display:block}
+.state{display:block}
+.just .state{color:#9A3A0C}
+.b [data-key=work] .words{font-size:8.5px}
+.a .room .face{gap:4px}.a .room .emoji{font-size:19px}
+.c .side .face{gap:5px}.c .side svg{width:18px;height:18px}
+.a{width:226px;height:176px;padding:11px;gap:7px 5px;grid-template-columns:repeat(12,1fr);grid-template-rows:repeat(3,1fr)}
+.b{width:356px;height:222px;padding:14px;gap:10px 8px;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(3,1fr)}
+.c{width:226px;height:268px;padding:11px;gap:8px 5px;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr)}
+</style>
+<h1>Hue widget: three layouts</h1>
+<p>Tap any key. A lit room key means the room is on. The light and dark versions share the same lights.</p>
+<div class="options" id="options"></div>
+<script>
+const CLOCK='<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg>'
+const POWER='<svg viewBox="0 0 24 24"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>'
+const KEYS={
+  bedroom:{name:'Bedroom',emoji:'🛏️',room:true},
+  upstairs:{name:'Upstairs',emoji:'⬆️',room:true},
+  low:{name:'Low',emoji:'🌙',scene:'bedroom'},
+  chill:{name:'Chill',emoji:'🛋️',scene:'upstairs'},
+  gaming:{name:'Gaming',emoji:'🎮',scene:'upstairs'},
+  film:{name:'Film',emoji:'🎬',scene:'upstairs'},
+  work:{name:'Productivity',emoji:'💻',scene:'upstairs'},
+  timer:{name:'Off in 5 min',icon:CLOCK},
+  off:{name:'All off',icon:POWER},
+}
+// [key, columns it spans]. Rows follow from the spans.
+const LAYOUTS=[
+  {id:'a',title:'A. Compact',note:'Same size as Robo Widget. Smallest keys, and Low sits away from Bedroom.',keys:[['bedroom',6],['upstairs',6],['chill',3],['gaming',3],['film',3],['work',3],['low',3],['timer',5],['off',4]]},
+  {id:'b',title:'B. Full width',note:'Each room sits above its own scenes, and every key has a name. Takes the full width of the screen.',keys:[['bedroom',1],['upstairs',4],['low',1],['chill',1],['gaming',1],['film',1],['work',1],['timer',3],['off',2]],names:true},
+  {id:'c',title:'C. Tall',note:'Same width as Robo Widget, but taller. Reads top to bottom: bedroom, upstairs, whole apartment.',keys:[['bedroom',3],['low',1],['upstairs',4],['chill',1],['gaming',1],['film',1],['work',1],['timer',2],['off',2]]},
+]
+const lights={bedroom:false,upstairs:true}
+const status={} // key -> {down,text}
+let offAt=null
+const later=(ms,f)=>setTimeout(()=>{f();draw()},ms)
+function flash(k,text){status[k]={text};const mine=status[k];later(2500,()=>{if(status[k]===mine)delete status[k]})}
+function tap(k){
+  if(status[k]?.down)return
+  const key=KEYS[k]
+  status[k]={down:true,text:'Sending'}
+  later(450,()=>{
+    if(key.room){lights[k]=!lights[k];flash(k,lights[k]?'On':'Off')}
+    else if(key.scene){lights[key.scene]=true;flash(k,'Set')}
+    else if(k==='off'){lights.bedroom=lights.upstairs=false;offAt=null;flash(k,'Off')}
+    else if(offAt){offAt=null;flash(k,'Cancelled')}
+    else{offAt=new Date(Date.now()+3e5).toTimeString().slice(0,5);flash(k,'Off at '+offAt)}
+  })
+}
+function face(k,l){
+  const key=KEYS[k],s=status[k],art=key.icon||`<span class="emoji">${key.emoji}</span>`
+  const small=l.id==='b'&&k==='bedroom'
+  if(key.room&&!small)return `${art}<span class="words"><span class="name">${key.name}</span><span class="state">${s?s.text:lights[k]?'On':'Off'}</span></span>`
+  if(key.icon&&l.id!=='a')return `${art}<span class="words"><span class="name ${s&&!s.down?'state':''}">${s?s.text:k==='timer'&&offAt?'Off at '+offAt:key.name}</span></span>`
+  let t=s?s.text:k==='timer'?(offAt?'Off at '+offAt:'5 min'):(l.names||key.icon)?key.name:''
+  return art+(t?`<span class="words state">${t}</span>`:'')
+}
+function draw(){
+  for(const el of document.querySelectorAll('.key')){
+    const k=el.dataset.key,l=LAYOUTS.find(x=>x.id===el.dataset.layout),s=status[k],key=KEYS[k]
+    const row=(key.room&&!(l.id==='b'&&k==='bedroom'))
+    el.className=['key',row&&'room',key.icon&&l.id!=='a'&&'side',(lights[k]&&key.room)&&'on',s?.down&&'down',s&&!s.down&&'just'].filter(Boolean).join(' ')
+    el.setAttribute('aria-label',key.name+(key.room?', '+(lights[k]?'on':'off'):''))
+    el.firstChild.innerHTML=face(k,l)
+  }
+}
+document.getElementById('options').innerHTML=LAYOUTS.map(l=>`<section class="option ${l.id==='b'?'wide':''}"><h2>${l.title}</h2><p>${l.note}</p><div class="pair">${['','dark'].map(d=>`<div class="card ${l.id} ${d}">${l.keys.map(([k,n])=>`<button data-layout="${l.id}" data-key="${k}" style="grid-column:span ${n}"><span class="face"></span></button>`).join('')}</div>`).join('')}</div></section>`).join('')
+for(const b of document.querySelectorAll('button'))b.className='key',b.onclick=()=>{tap(b.dataset.key);draw()}
+draw()
+</script>
+</html>

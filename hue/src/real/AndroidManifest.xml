@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Talking to the Bridge over HTTPS. NsdManager, which finds it on Wi-Fi, needs this too. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Picking the Wi-Fi network, so Bridge calls don't leave over mobile data. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Nothing more on Android 15: the system does the multicast for NsdManager, and nearby-devices
+         permissions only matter from Android 16's local network protection, which is opt-in there. -->
+    <application android:name="design.youcancallmeben.huewidget.RealApplication" />
+</manifest>
