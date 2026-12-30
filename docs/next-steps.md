@@ -30,7 +30,7 @@ Each of these waits for the one above it.
   - The tap broadcast isn't marked as foreground: not reproduced
   - A list with an unnamed schedule can raise a stray timer warning: a Bridge names its schedules
   - A tap job restarted after switching Bridge can write "Check lights" on the new one: rare, and nothing is sent)
-- [ ] **`vacuum-test`:** run it once on the new build. Needs the owner's permission. See below
+- [x] **`vacuum-test`:** run it once on the new build. Needs the owner's permission. See below (2026-12-30: passed on the move's real build)
 - [ ] **`release`:** push, then install the new builds on the phone. Each needs the owner's OK
 
 ## Then
@@ -68,7 +68,7 @@ Needs the owner's permission. Start with the vacuum docked, watch its real statu
 | Play/Pause | Paused. Must not start cleaning | 20 s |
 | Dock | Goes home and charges | |
 
-Last passed on 2026-12-25. The build tested was the one before both widgets moved into this repo.
+Last passed on 2026-12-30, on the build with both widgets in this repo.
 
 ## Decided, don't reopen
 
